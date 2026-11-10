@@ -1,3 +1,4 @@
 # gather_host_facts/defaults/main.yml
 ---
-facts_output_dir: "/var/tmp/host_facts"
+#facts_output_dir: "/var/tmp/host_facts"
+facts_output_dir: "{{ ansible_env.HOME }}/host_facts"
