@@ -1,0 +1,83 @@
+---
+- name: Create TLS directory
+  ansible.builtin.file:
+    path: "{{ vault_tls_dir }}"
+    state: directory
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0755"
+
+# --- Self-signed (default) ------------------------------------------------------
+# Generated once; delete tls.crt on the host to force a new one (e.g. after SAN changes).
+- name: Generate self-signed certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:prime256v1
+      - -nodes
+      - -days
+      - "{{ vault_tls_selfsigned_days }}"
+      - -subj
+      - "/CN={{ vault_fqdn }}"
+      - -addext
+      - "subjectAltName={{ vault_tls_selfsigned_sans | join(',') }}"
+      - -keyout
+      - "{{ vault_tls_dir }}/tls.key"
+      - -out
+      - "{{ vault_tls_dir }}/tls.crt"
+    creates: "{{ vault_tls_dir }}/tls.crt"
+  when: vault_tls_source == 'selfsigned'
+  notify: Reload vault
+
+# --- Provided (mkcert / FreeIPA / internal CA) ----------------------------------
+- name: Install provided certificate
+  ansible.builtin.copy:
+    content: "{{ vault_tls_cert | trim ~ '\n' }}"
+    dest: "{{ vault_tls_dir }}/tls.crt"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0644"
+  when: vault_tls_source == 'provided'
+  notify: Reload vault
+
+- name: Install provided private key
+  ansible.builtin.copy:
+    content: "{{ vault_tls_key | trim ~ '\n' }}"
+    dest: "{{ vault_tls_dir }}/tls.key"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0640"
+  when: vault_tls_source == 'provided'
+  no_log: true
+  notify: Reload vault
+
+- name: Install provided CA bundle
+  ansible.builtin.copy:
+    content: "{{ vault_tls_ca | trim ~ '\n' }}"
+    dest: "{{ vault_tls_dir }}/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - vault_tls_source == 'provided'
+    - vault_tls_ca | length > 0
+
+# --- Permissions (both modes) ---------------------------------------------------
+- name: Set certificate permissions
+  ansible.builtin.file:
+    path: "{{ vault_tls_dir }}/tls.crt"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0644"
+
+- name: Set private key permissions
+  ansible.builtin.file:
+    path: "{{ vault_tls_dir }}/tls.key"
+    owner: root
+    group: "{{ vault_group }}"
+    mode: "0640"

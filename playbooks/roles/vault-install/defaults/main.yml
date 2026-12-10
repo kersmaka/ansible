@@ -1,0 +1,47 @@
+---
+# --- Version / download -------------------------------------------------------
+# Vault 2.x ships Linux builds for amd64 and arm64 only (no 32-bit ARM).
+vault_version: "2.2.2"
+# Point this at an internal mirror if the host can't reach HashiCorp directly.
+vault_download_base_url: "https://releases.hashicorp.com/vault"
+
+# --- Identity / paths ---------------------------------------------------------
+vault_user: vault
+vault_group: vault
+vault_home: /opt/vault
+vault_dist_dir: "{{ vault_home }}/dist"   # versioned binaries live here
+vault_data_dir: "{{ vault_home }}/data"   # raft storage
+vault_tls_dir: "{{ vault_home }}/tls"
+vault_config_dir: /etc/vault.d
+vault_bin_path: /usr/local/bin
+
+# --- Server config ------------------------------------------------------------
+# Set vault_fqdn per host (e.g. pi.home.lan) so clients like AAP can reach it.
+vault_fqdn: "{{ ansible_fqdn }}"
+vault_node_id: "{{ inventory_hostname_short }}"
+vault_cluster_name: homelab
+vault_bind_address: "0.0.0.0"
+vault_api_port: 8200
+vault_cluster_port: 8201
+vault_ui: true
+vault_log_level: info
+# HashiCorp recommends disable_mlock = true with raft storage.
+# If you keep it true, consider turning swap off on the host.
+vault_disable_mlock: true
+# Extra environment for the server process (written to vault.env).
+vault_env_vars: {}
+
+# --- TLS ----------------------------------------------------------------------
+# selfsigned : generate a cert on the host with openssl (no extra collections)
+# provided   : supply PEM content via vault_tls_cert / vault_tls_key (mkcert, FreeIPA, ...)
+# none       : plain HTTP — lab testing only
+vault_tls_source: selfsigned
+vault_tls_cert: ""   # PEM: leaf cert + any intermediates
+vault_tls_key: ""    # PEM: private key (pass via an AAP credential, not git)
+vault_tls_ca: ""     # PEM: optional CA bundle, used for VAULT_CACERT + health check
+vault_tls_selfsigned_days: 825
+vault_tls_extra_sans: []   # e.g. ['DNS:vault.home.lan', 'IP:192.168.1.50']
+vault_tls_selfsigned_sans: >-
+  {{ (['DNS:' ~ vault_fqdn, 'DNS:' ~ ansible_hostname, 'DNS:localhost', 'IP:127.0.0.1']
+      + (['IP:' ~ ansible_default_ipv4.address] if ansible_default_ipv4.address is defined else [])
+      + vault_tls_extra_sans) | unique }}

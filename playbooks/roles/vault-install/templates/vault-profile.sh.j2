@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+export VAULT_ADDR="{{ vault_api_addr }}"
+{% if vault_tls_ca_file | length > 0 %}
+export VAULT_CACERT="{{ vault_tls_ca_file }}"
+{% endif %}

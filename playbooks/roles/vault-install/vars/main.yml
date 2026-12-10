@@ -1,0 +1,17 @@
+---
+vault_arch_map:
+  aarch64: arm64
+  arm64: arm64
+  x86_64: amd64
+
+vault_arch: "{{ vault_arch_map[ansible_architecture] }}"
+vault_zip_name: "vault_{{ vault_version }}_linux_{{ vault_arch }}.zip"
+vault_scheme: "{{ 'http' if vault_tls_source == 'none' else 'https' }}"
+vault_api_addr: "{{ vault_scheme }}://{{ vault_fqdn }}:{{ vault_api_port }}"
+vault_cluster_addr: "https://{{ vault_fqdn }}:{{ vault_cluster_port }}"
+
+# CA file clients on the host should trust ('' = system trust store).
+vault_tls_ca_file: >-
+  {{ (vault_tls_dir ~ '/tls.crt') if vault_tls_source == 'selfsigned'
+     else (vault_tls_dir ~ '/ca.crt') if (vault_tls_source == 'provided' and vault_tls_ca | length > 0)
+     else '' }}

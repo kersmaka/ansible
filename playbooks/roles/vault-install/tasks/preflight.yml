@@ -1,0 +1,32 @@
+---
+- name: Check platform is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+      - ansible_service_mgr == 'systemd'
+      - ansible_architecture in vault_arch_map
+    fail_msg: >-
+      Unsupported host: os_family={{ ansible_os_family }}, service_mgr={{ ansible_service_mgr }},
+      arch={{ ansible_architecture }}. Vault 2.x ships only amd64/arm64 Linux builds, so a
+      Raspberry Pi must be running a 64-bit kernel (uname -m = aarch64).
+    quiet: true
+
+- name: Check TLS settings
+  ansible.builtin.assert:
+    that:
+      - vault_tls_source in ['selfsigned', 'provided', 'none']
+      - vault_tls_source != 'provided' or (vault_tls_cert | length > 0 and vault_tls_key | length > 0)
+    fail_msg: >-
+      vault_tls_source must be selfsigned, provided or none; 'provided' requires
+      vault_tls_cert and vault_tls_key.
+    quiet: true
+
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - openssl
+      - unzip
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

@@ -1,0 +1,20 @@
+---
+# 200 active, 429 standby, 472/473 DR/perf standby, 501 not initialized, 503 sealed.
+- name: Wait for Vault API to answer
+  ansible.builtin.uri:
+    url: "{{ vault_api_addr }}/v1/sys/health"
+    ca_path: "{{ vault_tls_ca_file | default(omit, true) }}"
+    status_code: [200, 429, 472, 473, 501, 503]
+  register: vault_health
+  until: vault_health.status in [200, 429, 472, 473, 501, 503]
+  retries: 12
+  delay: 5
+
+- name: Report Vault status
+  ansible.builtin.debug:
+    msg: >-
+      Vault {{ vault_version }} is up at {{ vault_api_addr }} —
+      initialized={{ vault_health.json.initialized | default('?') }},
+      sealed={{ vault_health.json.sealed | default('?') }}.
+      {{ 'Next: vault operator init (run on the host).' if vault_health.status == 501 else '' }}
+      {{ 'Next: vault operator unseal.' if vault_health.status == 503 else '' }}

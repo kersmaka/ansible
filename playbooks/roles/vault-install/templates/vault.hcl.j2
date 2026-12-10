@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+
+ui            = {{ vault_ui | bool | lower }}
+cluster_name  = "{{ vault_cluster_name }}"
+api_addr      = "{{ vault_api_addr }}"
+cluster_addr  = "{{ vault_cluster_addr }}"
+disable_mlock = {{ vault_disable_mlock | bool | lower }}
+log_level     = "{{ vault_log_level }}"
+
+storage "raft" {
+  path    = "{{ vault_data_dir }}"
+  node_id = "{{ vault_node_id }}"
+}
+
+listener "tcp" {
+  address         = "{{ vault_bind_address }}:{{ vault_api_port }}"
+  cluster_address = "{{ vault_bind_address }}:{{ vault_cluster_port }}"
+{% if vault_tls_source == 'none' %}
+  tls_disable     = true
+{% else %}
+  tls_cert_file   = "{{ vault_tls_dir }}/tls.crt"
+  tls_key_file    = "{{ vault_tls_dir }}/tls.key"
+  tls_min_version = "tls12"
+{% endif %}
+}
+
+telemetry {
+  disable_hostname = true
+}

@@ -1,0 +1,13 @@
+---
+# Reload = SIGHUP: picks up new TLS certs without sealing Vault.
+- name: Reload vault
+  ansible.builtin.systemd_service:
+    name: vault
+    state: reloaded
+
+# Restart seals a raft node without auto-unseal — you'll need to unseal again.
+- name: Restart vault
+  ansible.builtin.systemd_service:
+    name: vault
+    state: restarted
+    daemon_reload: true
