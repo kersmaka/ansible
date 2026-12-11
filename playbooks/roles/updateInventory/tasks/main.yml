@@ -1,7 +1,18 @@
-# PLAY 2: Update Inventory on the Ansible Server
+- name: Sync repo before modifying inventory
+  ansible.builtin.shell: |
+    cd /runner/project
+    git config --global --add safe.directory /runner/project
+    rm -rf .git
+    git init -b main
+    git remote add origin https://{{ github_token }}@github.com/kersmaka/ansible.git
+    git fetch origin main
+    git reset --hard origin/main
+  delegate_to: localhost
+  when: hostvars['kvm_host']['ip_output'] is defined
+
 - name: Remove existing entry for the VM if it exists
   ansible.builtin.lineinfile:
-    path: "{{ playbook_dir }}/../inventory"
+    path: /runner/project/inventory
     regexp: "^{{ hostvars['kvm_host']['vm_name'] }}\\b"
     state: absent
   delegate_to: localhost
@@ -9,37 +20,30 @@
 
 - name: Add new VM to inventory file
   ansible.builtin.lineinfile:
-    path: "{{ playbook_dir }}/../inventory"
+    path: /runner/project/inventory
     insertafter: '^\[newly_provisioned_vms\]'
     line: >-
-      {{ hostvars['kvm_host']['vm_name'] }} ansible_ssh_host={{ 
+      {{ hostvars['kvm_host']['vm_name'] }} ansible_ssh_host={{
         hostvars['kvm_host']['ip_output']['stdout'].split('---')
         | select('search', 'VM: ' ~ (hostvars['kvm_host']['vm_name'] | regex_escape) ~ '([^A-Za-z0-9_.-]|$)')
         | map('regex_findall', 'IP: ([0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,3}[.][0-9]{1,3})')
         | flatten
         | first
-        | default('', true) 
+        | default('', true)
       }}
     state: present
   delegate_to: localhost
   when: hostvars['kvm_host']['ip_output'] is defined
 
-- name: Commit and push to GitHub (Stateless Mode)
+- name: Commit and push updated inventory to GitHub
   ansible.builtin.shell: |
-    # 1. Setup Identity
-    git config --global user.email "kersmaka@gmail.com"
-    git config --global user.name "AAP Runner"
-    git config --global --add safe.directory /runner/project
-
-    # 2. Re-initialize for the ephemeral AAP container & pull latest state first
     cd /runner/project
-    rm -rf .git
-    git init -b main
-    git remote add origin https://{{ github_token }}@github.com/kersmaka/ansible.git
-    git fetch origin main
-    git reset origin/main
-
-    # (Note: If this reset wipes your inventory file because remote is stale, 
-    # ensure you modify the inventory AFTER this reset, or use a pull-rebase strategy).
+    git config user.email "kersmaka@gmail.com"
+    git config user.name "AAP Runner"
+    git add inventory
+    if ! git diff --cached --quiet; then
+      git commit -m "Update inventory IP for {{ hostvars['kvm_host']['vm_name'] }}"
+      git push -u origin main
+    fi
   delegate_to: localhost
   when: hostvars['kvm_host']['ip_output'] is defined
